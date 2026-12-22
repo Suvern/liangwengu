@@ -39,8 +39,11 @@
 - **不要输出 `holidayCalendar` 或推测任何节假日日期。** 同步程序会从受控的 holiday-cn 年度数据中筛选 `isOffDay: true` 日期，将完整日期数组和覆盖范围注入最终快照。
 - 从价格表提取模型和三类 token 单价；`peak` 和 `offPeak` 按页面行列对应。若页面只给出峰价且明确说谷价为峰价一半，才可以按该关系计算谷价。
 - 不要输出 `sourceHash`；它由同步程序生成。不要添加 schema 未定义的字段。
-- 若页面出现 schema v2 无法表达的信息（例如按模型采用不同峰时窗口、新价格维度或不再使用 CNY），设 `schemaBumpNeeded: true` 并说明原因；不要静默丢弃信息。
-- 若页面内容不足以可靠提取价格或规则，报告 `schemaBumpNeeded: true`，不要编造值。
+- **忽略以下与模型峰谷 token 定价无关的信息，不要因此设置 `schemaBumpNeeded: true`：**
+  - 非价格元数据：并发限制、Base URL、模型版本、思考模式、上下文/输出长度、功能支持矩阵，以及仅在脚注中说明已下线但兼容路由的旧模型别名。
+  - 不区分峰谷时段的独立 API 价格：如 Search / Fetch API、文件解析 / OCR API、语音合成（TTS）/ 语音识别（ASR）等按次、按页、按字符或按时长计费的项目。
+- 仅当出现 schema v2 无法表达、且**直接影响模型峰谷 token 计费**的变化时，设 `schemaBumpNeeded: true` 并说明原因；例如：按模型采用不同峰时窗口、新的模型 token 价格维度（如上下文长度阶梯价、新增图片/思考 token 独立单价）、不再使用 `CNY`、或无法用 `weekdaysOnly` + `windows` + 中国法定节假日表达的峰谷规则。
+- 若页面内容不足以可靠提取模型价格或峰谷规则，报告 `schemaBumpNeeded: true`，不要编造值。
 
 ## 价格字段
 
