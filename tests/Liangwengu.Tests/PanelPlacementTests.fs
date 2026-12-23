@@ -3,6 +3,36 @@ module Liangwengu.Tests.PanelPlacementTests
 open Liangwengu
 open Xunit
 
+[<Theory>]
+[<InlineData(1432, 1263, 180)>]
+[<InlineData(2512, 2188, 335)>]
+let ``macOS Retina 菜单栏按钮与箭头使用相同的屏幕坐标`` (buttonX: int, windowX: int, caretX: int) =
+    // 2560 × 1440 点，渲染倍率为 2，但窗口和工作区都使用点。
+    let anchor = PanelPlacement.fromAppKitRect 1440.0 (float buttonX) 1414.0 22.0 22.0
+
+    let result =
+        PanelPlacement.compute
+            { PanelWidthDip = 360.0
+              PanelHeightDip = 509.0
+              GapDip = 12.0
+              MarginDip = 12.0
+              AnchorRect = Some anchor
+              ClickPoint = None
+              PreferredEdge = Top
+              TargetScreen =
+                { WorkingArea =
+                    { X = 0
+                      Y = 30
+                      Width = 2560
+                      Height = 1347 }
+                  Scaling = 1.0 } }
+
+    Assert.Equal(4, anchor.Y)
+    Assert.Equal(windowX, result.Position.X)
+    Assert.Equal(42, result.Position.Y)
+    Assert.Equal(float caretX, result.CaretCenterOffsetDip)
+    Assert.Equal(buttonX + 11, result.Position.X + int result.CaretCenterOffsetDip)
+
 [<Fact>]
 let ``compute Windows 底部托盘置于图标上方并钳制右边距`` () =
     let res =

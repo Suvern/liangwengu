@@ -66,8 +66,8 @@ module PanelState =
 
         let badgeText, subtitleText, countdownLabel =
             match period with
-            | Peak -> "高峰 · 峰价", $"当前为高峰标准费率 · {localTimeText}", "距空闲还有"
-            | OffPeak -> "空闲 · 谷价", $"当前享受空闲优惠费率 · {localTimeText}", "距高峰还有"
+            | Peak -> "峰价", $"标准费率 · {localTimeText}", "距空闲还有"
+            | OffPeak -> "谷价", $"优惠费率 · {localTimeText}", "距高峰还有"
 
         let countdownValue =
             match progress with

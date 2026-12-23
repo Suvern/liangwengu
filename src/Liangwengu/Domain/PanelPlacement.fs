@@ -35,13 +35,20 @@ type PanelPlacementResult =
 
 module PanelPlacement =
 
+    /// AppKit 和 Avalonia 的 macOS 窗口位置都以点为单位，只需按主屏顶边翻转 Y 轴。
+    let fromAppKitRect (primaryHeight: float) (x: float) (y: float) (width: float) (height: float) : PixelRectI =
+        { X = int (Math.Round x)
+          Y = int (Math.Round(primaryHeight - y - height))
+          Width = int (Math.Round width)
+          Height = int (Math.Round height) }
+
     let private clamp (minVal: int) (maxVal: int) (value: int) =
         if maxVal < minVal then
             minVal
         else
             max minVal (min maxVal value)
 
-    /// 计算 Panel 左上角物理像素位置，支持多屏负坐标、混合 DPI、上下翻转与工作区四边钳制
+    /// 在 Avalonia 屏幕坐标系中计算 Panel 左上角，支持多屏负坐标、混合 DPI、上下翻转与工作区四边钳制
     let compute (req: PanelPlacementRequest) : PanelPlacementResult =
         let scale =
             if req.TargetScreen.Scaling <= 0.0 then

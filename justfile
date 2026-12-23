@@ -24,7 +24,7 @@ default:
 [macos]
 run:
     dotnet build {{ main_proj }} -f {{ mac_tfm }} -r {{ mac_rid }}
-    dotnet exec "src/Liangwengu/bin/Debug/{{ mac_tfm }}/{{ mac_rid }}/liangwengu.dll"
+    "src/Liangwengu/bin/Debug/{{ mac_tfm }}/{{ mac_rid }}/liangwengu.app/Contents/MacOS/liangwengu"
 
 # 启动 app (Windows)
 [windows]

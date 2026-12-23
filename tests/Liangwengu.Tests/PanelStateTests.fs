@@ -84,6 +84,18 @@ let ``dayTimeline 节假日全天谷价无高峰块`` () =
     Assert.Empty(tl.PeakRanges)
 
 [<Fact>]
+let ``面板标题和价签在工作日 18 点同步切换`` () =
+    let stateAt hour minute =
+        PanelState.build chinaSnapshot (bj 2026 8 18 hour minute) Bundled None false None Unconfigured false false
+
+    let peak = stateAt 17 59
+    let valley = stateAt 18 0
+    Assert.Equal("梁文峰", peak.PersonaName)
+    Assert.Equal("峰价", peak.BadgeText)
+    Assert.Equal("梁文谷", valley.PersonaName)
+    Assert.Equal("谷价", valley.BadgeText)
+
+[<Fact>]
 let ``PanelState.build 在日历过期时仍展示有效峰谷并标记 CalendarOutdated`` () =
     let state =
         PanelState.build

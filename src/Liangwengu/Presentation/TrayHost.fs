@@ -88,14 +88,23 @@ module TrayHost =
     open AppKit
     open Foundation
 
-    [<ObjCRuntime.Register("LiangwenguTrayTarget")>]
+    [<Register("LiangwenguTrayTarget")>]
     type private TrayTarget(onClick: unit -> unit) =
         inherit NSObject()
 
         [<Export("handleClick:")>]
         member _.HandleClick(_sender: NSObject) = onClick ()
 
+    let mutable private nsAppInitialized = false
+
+    let private ensureNsApplicationInitialized () =
+        if not nsAppInitialized then
+            NSApplication.Init()
+            nsAppInitialized <- true
+
     let create (_app: Application) (_onExit: unit -> unit) : ITrayHost =
+        ensureNsApplicationInitialized ()
+
         let loadNsImage (name: string) =
             use stream = AssetLoader.Open(Uri($"avares://liangwengu/Assets/{name}"))
             use ms = new IO.MemoryStream()
@@ -115,42 +124,61 @@ module TrayHost =
 
         let mutable handler: TrayActivateArgs -> unit = ignore
 
-        let getAnchorRect () =
+        let getActivationArgs () =
             let btn = statusItem.Button
+            let screens = NSScreen.Screens
 
-            if isNull btn || isNull btn.Window then
-                None
-            else
-                let screenRect = btn.Window.ConvertRectToScreen(btn.Bounds)
-                let primaryScreen = NSScreen.Screens |> Array.tryHead
+            match Array.tryHead screens with
+            | None -> { AnchorRect = None; ClickPoint = None }
+            | Some primary ->
+                let primaryHeight = float primary.Frame.Height
 
-                match primaryScreen with
-                | None -> None
-                | Some screen ->
-                    // AppKit 原点在左下角，转换为 Avalonia 左上角坐标系（DIP -> 物理像素）
-                    let scale = float screen.BackingScaleFactor
-                    let primaryHeight = float screen.Frame.Height
-                    let topDip = primaryHeight - (float screenRect.Y + float screenRect.Height)
-                    let leftDip = float screenRect.X
+                let anchor =
+                    if isNull btn || isNull btn.Window then
+                        None
+                    else
+                        // Bounds 属于按钮自身，先转换到窗口坐标，保留状态栏按钮的内偏移。
+                        let rect = btn.Window.ConvertRectToScreen(btn.ConvertRectToView(btn.Bounds, null))
 
-                    Some
-                        { X = int (Math.Round(leftDip * scale))
-                          Y = int (Math.Round(topDip * scale))
-                          Width = int (Math.Round(float screenRect.Width * scale))
-                          Height = int (Math.Round(float screenRect.Height * scale)) }
+                        if screens |> Array.exists (fun s -> s.Frame.Contains(rect)) then
+                            Some(
+                                PanelPlacement.fromAppKitRect
+                                    primaryHeight
+                                    (float rect.X)
+                                    (float rect.Y)
+                                    (float rect.Width)
+                                    (float rect.Height)
+                            )
+                        else
+                            None
 
-        let target =
-            new TrayTarget(fun () ->
-                handler
-                    { AnchorRect = getAnchorRect ()
-                      ClickPoint = None })
+                match anchor with
+                | Some _ ->
+                    { AnchorRect = anchor
+                      ClickPoint = None }
+                | None ->
+                    // Bartender 等工具可能把原生按钮移到屏幕外，此时跟随实际点击位置。
+                    let mouse = NSEvent.CurrentMouseLocation
+
+                    { AnchorRect = None
+                      ClickPoint =
+                        Some
+                            { X = int (Math.Round(float mouse.X))
+                              Y = int (Math.Round(primaryHeight - float mouse.Y)) } }
+
+        let target = new TrayTarget(fun () -> handler (getActivationArgs ()))
 
         if not (isNull statusItem.Button) then
             statusItem.Button.Image <- valleyImg
             statusItem.Button.Target <- target
             statusItem.Button.Action <- ObjCRuntime.Selector("handleClick:")
 
-            statusItem.Button.SendActionOn(NSEventMask.LeftMouseUp ||| NSEventMask.RightMouseUp)
+            // dotnet/macios binds sendActionOn: as NSEventType, though AppKit expects an NSEventMask bitmask.
+            statusItem.Button.SendActionOn(
+                LanguagePrimitives.EnumOfValue<uint64, NSEventType>(
+                    uint64 (NSEventMask.LeftMouseUp ||| NSEventMask.RightMouseUp)
+                )
+            )
             |> ignore
 
         { new ITrayHost with

@@ -137,7 +137,6 @@ type PanelWindow(platformStyle: PanelPlatformStyle, actions: PanelActions) as th
                     scheduleReposition () }
 
     do
-        this.Title <- "梁文谷"
         this.Width <- 360.0
         this.SizeToContent <- SizeToContent.Height
         this.CanResize <- false
@@ -147,9 +146,13 @@ type PanelWindow(platformStyle: PanelPlatformStyle, actions: PanelActions) as th
         this.Background <- Brushes.Transparent
 
         this.TransparencyLevelHint <-
-            [| WindowTransparencyLevel.AcrylicBlur
-               WindowTransparencyLevel.Blur
-               WindowTransparencyLevel.Transparent |]
+            match platformStyle with
+            // macOS 的窗口模糊覆盖整个矩形，会露在圆角和箭头外侧。
+            | MacOSStyle -> [| WindowTransparencyLevel.Transparent |]
+            | WindowsStyle ->
+                [| WindowTransparencyLevel.AcrylicBlur
+                   WindowTransparencyLevel.Blur
+                   WindowTransparencyLevel.Transparent |]
 
         this.KeyDown.Add(fun e ->
             if e.Key = Key.Escape then
@@ -187,6 +190,7 @@ type PanelWindow(platformStyle: PanelPlatformStyle, actions: PanelActions) as th
             lastView <- Some nextView
 
     member _.UpdateState(state: PanelState) =
+        this.Title <- state.PersonaName
         currentState <- Some state
         this.Render()
 

@@ -286,41 +286,6 @@ module PanelView =
                                     TextBlock.isHitTestVisible false ] ] ]
               ) ]
 
-    let private renderHeader (p: PanelPalette) (state: PanelState) (actions: PanelActions) : IView =
-        DockPanel.create
-            [ DockPanel.margin (Thickness(2.0, 0.0, 2.0, 0.0))
-              DockPanel.children
-                  [ refreshIconButton p 26.0 "手动刷新价格" state.IsRefreshingPricing actions.OnRefreshPricing
-                    |> fun v -> Border.create [ DockPanel.dock Dock.Right; Border.child v ]
-                    StackPanel.create
-                        [ StackPanel.orientation Orientation.Horizontal
-                          StackPanel.spacing 7.0
-                          StackPanel.verticalAlignment VerticalAlignment.Center
-                          StackPanel.children
-                              [ Ellipse.create
-                                    [ Ellipse.width 8.0
-                                      Ellipse.height 8.0
-                                      Ellipse.fill p.Accent
-                                      Ellipse.verticalAlignment VerticalAlignment.Center ]
-                                TextBlock.create
-                                    [ TextBlock.text "梁文谷"
-                                      TextBlock.fontSize 12.5
-                                      TextBlock.fontWeight FontWeight.SemiBold
-                                      TextBlock.foreground p.Text
-                                      TextBlock.verticalAlignment VerticalAlignment.Center ]
-                                Border.create
-                                    [ Border.background p.SubtleBg
-                                      Border.cornerRadius 99.0
-                                      Border.padding (Thickness(6.0, 1.5))
-                                      Border.verticalAlignment VerticalAlignment.Center
-                                      Border.child (
-                                          TextBlock.create
-                                              [ TextBlock.text "DeepSeek 定价"
-                                                TextBlock.fontSize 10.5
-                                                TextBlock.fontWeight FontWeight.Medium
-                                                TextBlock.foreground p.Text3 ]
-                                      ) ] ] ] ] ]
-
     let private renderProgressBar (p: PanelPalette) (progress: SegmentProgress option) : IView =
         let ratio, startLabel, midLabel, endLabel =
             match progress with
@@ -540,13 +505,13 @@ module PanelView =
                                                             StackPanel.children
                                                                 [ TextBlock.create
                                                                       [ TextBlock.text state.PersonaName
-                                                                        TextBlock.fontSize 16.0
+                                                                        TextBlock.fontSize 17.0
                                                                         TextBlock.fontWeight FontWeight.Bold
                                                                         TextBlock.foreground p.Text
                                                                         TextBlock.verticalAlignment
                                                                             VerticalAlignment.Center ]
                                                                   Border.create
-                                                                      [ Border.background p.Accent
+                                                                      [ Border.background p.AccentText
                                                                         Border.cornerRadius 99.0
                                                                         Border.padding (Thickness(7.0, 1.5))
                                                                         Border.verticalAlignment
@@ -762,9 +727,20 @@ module PanelView =
                   StackPanel.create
                       [ StackPanel.children (
                             (DockPanel.create
-                                [ DockPanel.margin (Thickness(11.0, 8.0, 11.0, 4.0))
+                                [ DockPanel.margin (Thickness(11.0, 7.0, 8.0, 4.0))
                                   DockPanel.children
-                                      [ TextBlock.create
+                                      [ Border.create
+                                            [ DockPanel.dock Dock.Right
+                                              Border.margin (Thickness(5.0, 0.0, 0.0, 0.0))
+                                              Border.child (
+                                                  refreshIconButton
+                                                      p
+                                                      22.0
+                                                      "刷新模型价格"
+                                                      state.IsRefreshingPricing
+                                                      actions.OnRefreshPricing
+                                              ) ]
+                                        TextBlock.create
                                             [ DockPanel.dock Dock.Right
                                               TextBlock.text $"{state.Currency} / 百万 tokens"
                                               TextBlock.fontSize 10.5
@@ -1288,8 +1264,7 @@ module PanelView =
                                 StackPanel.create
                                     [ StackPanel.spacing 8.5
                                       StackPanel.children
-                                          [ renderHeader p state actions
-                                            renderHero p cardRadius state
+                                          [ renderHero p cardRadius state
                                             renderPricingCard p cardRadius state localState actions
                                             renderBalanceCard p cardRadius state localState actions
                                             Grid.create
@@ -1320,7 +1295,8 @@ module PanelView =
                   ) ]
 
         if showCaret then
-            let caretX = max 20.0 (min 332.0 caretCenterOffsetDip) - 7.0
+            // PanelPlacement 已按两侧圆角限制箭头中心，这里只扣除箭头半宽。
+            let caretX = caretCenterOffsetDip - 7.0
 
             StackPanel.create
                 [ StackPanel.spacing -1.0
