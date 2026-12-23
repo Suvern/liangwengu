@@ -68,7 +68,7 @@ smoke-test rid=mac_rid:
 smoke-test:
     dotnet run --project {{ main_proj }} -f {{ win_tfm }} -r {{ win_rid }} -- --notification-smoke-test
 
-# 打 macOS dmg (arch/version 默认按当前 CPU 和 0.3.0; 示例: just publish-macos x64 1.0.0)
+# 打 macOS dmg (arch/version 默认按当前 CPU 和 0.4.0; 示例: just publish-macos x64 1.0.0)
 [macos]
 publish-macos arch=mac_arch version=default_version:
     #!/bin/bash
@@ -209,7 +209,7 @@ publish-macos arch=mac_arch version=default_version:
     echo "DMG:"
     echo "  $DMG_PATH"
 
-# 打 Windows 单文件 exe (version 默认 0.3.0; 示例: just publish-windows 1.2.3)
+# 打 Windows 单文件 exe (version 默认 0.4.0; 示例: just publish-windows 1.2.3)
 [windows]
 publish-windows version=default_version:
     #!pwsh
