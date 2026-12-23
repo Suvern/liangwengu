@@ -31,10 +31,14 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Sync macOS system clock
         if: startsWith(matrix.os, 'macos-')
-        # Avoid codesign failures when hosted macos-26 arm64 runners have clock skew.
+        # Avoid codesign failures when hosted macos-26 arm64 runners have clock skew (UDP 123 is blocked).
         run: |
           echo "Before: $(date -u)"
-          sudo sntp -sS time.apple.com || sudo sntp -sS pool.ntp.org
+          DATE_HDR=$(curl -fsSI https://api.github.com | awk -F': ' 'tolower($1)=="date"{print $2}' | tr -d '\r')
+          if [ -n "$DATE_HDR" ]; then
+            TARGET_DATE=$(LC_ALL=C date -j -u -f '%a, %d %b %Y %H:%M:%S GMT' "$DATE_HDR" '+%m%d%H%M%Y.%S')
+            sudo date -u "$TARGET_DATE"
+          fi
           echo "After:  $(date -u)"
         continue-on-error: true
       - name: Install macOS workload
@@ -140,10 +144,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Sync macOS system clock
-        # Avoid codesign failures when hosted macos-26 arm64 runners have clock skew.
+        # Avoid codesign failures when hosted macos-26 arm64 runners have clock skew (UDP 123 is blocked).
         run: |
           echo "Before: $(date -u)"
-          sudo sntp -sS time.apple.com || sudo sntp -sS pool.ntp.org
+          DATE_HDR=$(curl -fsSI https://api.github.com | awk -F': ' 'tolower($1)=="date"{print $2}' | tr -d '\r')
+          if [ -n "$DATE_HDR" ]; then
+            TARGET_DATE=$(LC_ALL=C date -j -u -f '%a, %d %b %Y %H:%M:%S GMT' "$DATE_HDR" '+%m%d%H%M%Y.%S')
+            sudo date -u "$TARGET_DATE"
+          fi
           echo "After:  $(date -u)"
         continue-on-error: true
       - name: Install macOS workload
