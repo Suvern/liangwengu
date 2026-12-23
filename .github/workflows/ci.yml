@@ -31,22 +31,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Sync macOS system clock
-        if: startsWith(matrix.framework, 'net10.0-macos')
-        # Avoid codesign failures when hosted macos-26 arm64 runners have clock skew (UDP 123 is blocked).
-        run: |
-          echo "Before: $(date -u)"
-          DATE_HDR=$(curl -sI --max-time 10 https://www.google.com | awk -F': ' 'tolower($1)=="date"{print $2}' | tr -d '\r')
-          if [ -z "$DATE_HDR" ]; then
-            DATE_HDR=$(curl -sI --max-time 10 https://api.github.com | awk -F': ' 'tolower($1)=="date"{print $2}' | tr -d '\r')
-          fi
-          if [ -n "$DATE_HDR" ]; then
-            TARGET_DATE=$(LC_ALL=C date -j -u -f '%a, %d %b %Y %H:%M:%S GMT' "$DATE_HDR" '+%m%d%H%M%Y.%S')
-            sudo date -u "$TARGET_DATE"
-          fi
-          echo "After:  $(date -u)"
-        continue-on-error: true
-
       - name: Install macOS workload
         if: startsWith(matrix.framework, 'net10.0-macos')
         # Pin to the latest workload compatible with Xcode 26.x on macos-26 runners.
@@ -73,6 +57,19 @@ jobs:
 
       - name: Restore test project
         run: dotnet restore tests/Liangwengu.Tests/Liangwengu.Tests.fsproj -r ${{ matrix.rid }} -p:TargetFramework=${{ matrix.framework }}
+
+      - name: Fix broken Microsoft signature timestamp on osx-arm64 libclrgc.dylib
+        if: matrix.rid == 'osx-arm64'
+        # Microsoft.NETCore.App.Runtime.osx-arm64 10.0.16 shipped libclrgc.dylib with a 182s signature timestamp mismatch.
+        run: |
+          for f in \
+            "$HOME"/.nuget/packages/microsoft.netcore.app.runtime.osx-arm64/*/runtimes/osx-arm64/native/libclrgc.dylib \
+            "${DOTNET_ROOT:-/Users/runner/.dotnet}"/packs/Microsoft.NETCore.App.Runtime.osx-arm64/*/runtimes/osx-arm64/native/libclrgc.dylib; do
+            if [ -f "$f" ] && codesign -dvvv "$f" 2>&1 | grep -q "timestamp mismatch"; then
+              echo "Removing broken signature timestamp from: $f"
+              codesign --remove-signature "$f"
+            fi
+          done
 
       - name: Build main project
         run: dotnet build src/Liangwengu/Liangwengu.fsproj -c Release -f ${{ matrix.framework }} -r ${{ matrix.rid }} --no-restore
