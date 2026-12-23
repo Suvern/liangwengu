@@ -46,7 +46,8 @@ module TrayApplication =
         let mutable pricingError: string option = None
         let mutable settings = SettingsStore.load ()
         let mutable autostartEnabled = safeAutostartEnabled ()
-        let mutable balanceViewState = Unconfigured
+        let loadKeyOnOpen = not (OperatingSystem.IsMacOS())
+        let mutable balanceViewState = if loadKeyOnOpen then ReadingKey else AwaitingQuery
         let mutable lastShownPeriod: Period option = None
         let mutable lastRenderedMinute = -1
 
@@ -99,6 +100,7 @@ module TrayApplication =
         let balanceService =
             new BalanceService(
                 secretStore,
+                loadKeyOnOpen,
                 BalanceClient.fetch,
                 BalanceCacheStore.load,
                 BalanceCacheStore.save,
@@ -193,8 +195,6 @@ module TrayApplication =
 
         timer.Start()
 
-        balanceService.Initialize()
-        balanceViewState <- balanceService.CurrentState
         updateTrayAndPanel DateTimeOffset.UtcNow false
         refreshController.RefreshBackground()
 

@@ -8,6 +8,9 @@ type PricingSource =
     | Remote
 
 type BalanceViewState =
+    | AwaitingQuery
+    | ReadingKey
+    | KeyReadFailed
     | Unconfigured
     | Loading of keyMask: string * cached: BalanceSnapshot option
     | Loaded of keyMask: string * snapshot: BalanceSnapshot

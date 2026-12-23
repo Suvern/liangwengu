@@ -1070,6 +1070,33 @@ module PanelView =
                       ) ]
             else
                 match state.Balance with
+                | AwaitingQuery
+                | KeyReadFailed ->
+                    let failed = state.Balance = KeyReadFailed
+
+                    DockPanel.create
+                        [ DockPanel.children
+                              [ Border.create
+                                    [ DockPanel.dock Dock.Right
+                                      Border.child (
+                                          miniLink (if failed then "重试" else "查询余额") p.Brand actions.OnRefreshBalance
+                                      ) ]
+                                TextBlock.create
+                                    [ TextBlock.text (
+                                          if failed then
+                                              "未能读取 API Key，请检查访问权限"
+                                          else
+                                              "查询时才会从钥匙串读取 API Key"
+                                      )
+                                      TextBlock.fontSize 10.5
+                                      TextBlock.foreground (if failed then p.ErrText else p.Text3)
+                                      TextBlock.verticalAlignment VerticalAlignment.Center
+                                      TextBlock.textWrapping TextWrapping.Wrap ] ] ]
+                | ReadingKey ->
+                    TextBlock.create
+                        [ TextBlock.text "正在读取 API Key…"
+                          TextBlock.fontSize 10.5
+                          TextBlock.foreground p.Text3 ]
                 | Unconfigured -> TextBlock.create [ TextBlock.text "" ] :> IView
                 | Loaded(keyMask, snap) ->
                     let timeText = snap.FetchedAt.ToLocalTime().ToString("HH:mm")
@@ -1141,8 +1168,10 @@ module PanelView =
 
         let showRefreshBtn =
             match state.Balance with
-            | Unconfigured -> false
-            | _ -> not showForm
+            | Loaded _
+            | Loading _
+            | Failed _ -> not showForm
+            | _ -> false
 
         Border.create
             [ Border.background p.CardBg

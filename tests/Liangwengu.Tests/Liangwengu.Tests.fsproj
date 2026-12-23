@@ -29,6 +29,7 @@
     <Compile Include="PanelStateTests.fs" />
     <Compile Include="PricingRulesExplainerTests.fs" />
     <Compile Include="BalanceTypesTests.fs" />
+    <Compile Include="BalanceServiceTests.fs" />
     <Compile Include="PanelPlacementTests.fs" />
     <Compile Include="BalanceClientTests.fs" />
     <Compile Include="SettingsAndCacheTests.fs" />

@@ -10,6 +10,7 @@ open Liangwengu.Platform
 type BalanceService
     (
         secretStore: ISecretStore,
+        loadKeyOnOpen: bool,
         fetchBalance: string -> CancellationToken -> Task<Result<BalanceSnapshot, BalanceError>>,
         loadCache: string -> BalanceSnapshot option,
         saveCache: BalanceSnapshot -> unit,
@@ -24,7 +25,7 @@ type BalanceService
     let mutable activeMask: string = ""
     let mutable activeFingerprint: string = ""
     let mutable lastSnapshot: BalanceSnapshot option = None
-    let mutable state: BalanceViewState = Unconfigured
+    let mutable state: BalanceViewState = AwaitingQuery
     let mutable requestVersion: int64 = 0L
     let mutable isFetching: bool = false
     let mutable activeCts: CancellationTokenSource option = None
@@ -43,34 +44,7 @@ type BalanceService
 
         isFetching <- false
 
-    member _.CurrentState = lock gate (fun () -> state)
-
-    member _.Initialize() =
-        match secretStore.Load() with
-        | Ok(Some key) when not (String.IsNullOrWhiteSpace(key)) ->
-            let trimmed = key.Trim()
-            let mask = BalanceTypes.maskApiKey trimmed
-            let fp = BalanceTypes.keyFingerprint trimmed
-            let cached = loadCache fp
-
-            lock gate (fun () ->
-                activeKey <- Some trimmed
-                activeMask <- mask
-                activeFingerprint <- fp
-                lastSnapshot <- cached
-
-                match cached with
-                | Some snap -> setState (Loaded(mask, snap))
-                | None -> setState (Loading(mask, None)))
-        | _ ->
-            lock gate (fun () ->
-                activeKey <- None
-                activeMask <- ""
-                activeFingerprint <- ""
-                lastSnapshot <- None
-                setState Unconfigured)
-
-    member this.Refresh(force: bool) =
+    let refreshActiveKey force =
         let work =
             lock gate (fun () ->
                 match activeKey with
@@ -120,7 +94,61 @@ type BalanceService
             }
             |> ignore
 
-    member this.SaveKey(rawKey: string) : Result<unit, string> =
+    let loadSavedKey version =
+        let result =
+            try
+                secretStore.Load()
+            with _ ->
+                Error "无法读取 API Key"
+
+        // 授权期间可能已更换、清除密钥或退出应用。
+        let shouldRefresh =
+            lock gate (fun () ->
+                if version <> requestVersion then
+                    false
+                else
+                    match result with
+                    | Ok(Some key) when not (String.IsNullOrWhiteSpace(key)) ->
+                        let trimmed = key.Trim()
+                        activeKey <- Some trimmed
+                        activeMask <- BalanceTypes.maskApiKey trimmed
+                        activeFingerprint <- BalanceTypes.keyFingerprint trimmed
+                        lastSnapshot <- loadCache activeFingerprint
+                        lastSnapshot |> Option.iter (fun snap -> setState (Loaded(activeMask, snap)))
+                        true
+                    | Ok _ ->
+                        setState Unconfigured
+                        false
+                    | Error _ ->
+                        setState KeyReadFailed
+                        false)
+
+        if shouldRefresh then
+            refreshActiveKey false
+
+    member _.CurrentState = lock gate (fun () -> state)
+
+    member _.Refresh(force: bool) =
+        let pendingLoad =
+            lock gate (fun () ->
+                let shouldLoad =
+                    match state with
+                    | AwaitingQuery -> force || loadKeyOnOpen
+                    | KeyReadFailed -> force
+                    | _ -> false
+
+                if shouldLoad && activeKey.IsNone then
+                    setState ReadingKey
+                    Some requestVersion
+                else
+                    None)
+
+        match pendingLoad with
+        | None -> refreshActiveKey force
+        // 等待钥匙串授权时不阻塞 UI，也不持有余额服务的锁。
+        | Some version -> Task.Run(fun () -> loadSavedKey version) |> ignore
+
+    member _.SaveKey(rawKey: string) : Result<unit, string> =
         let trimmed = if isNull rawKey then "" else rawKey.Trim()
 
         if String.IsNullOrWhiteSpace(trimmed) then
@@ -144,7 +172,7 @@ type BalanceService
                     activeMask <- newMask
                     activeFingerprint <- newFp)
 
-                this.Refresh(force = true)
+                refreshActiveKey true
                 Ok()
 
     member _.ClearKey() : Result<unit, string> =
@@ -164,4 +192,7 @@ type BalanceService
 
     interface IDisposable with
         member _.Dispose() =
-            lock gate (fun () -> cancelInFlightLocked ())
+            lock gate (fun () ->
+                requestVersion <- requestVersion + 1L
+                activeKey <- None
+                cancelInFlightLocked ())
