@@ -2,7 +2,7 @@
 
 本文件记录 liangwengu 的变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
-## v0.4.0 - Unreleased
+## v0.4.0 - 2026-12-24
 
 ### Added
 - Windows / macOS 双端托盘 Panel（Avalonia.FuncUI），360 DIP 宽，跟随系统深浅色，点击托盘/菜单栏展开，失焦 / Esc 自动收起
