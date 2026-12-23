@@ -7,7 +7,7 @@
     <AssemblyName>liangwengu</AssemblyName>
     <RootNamespace>Liangwengu</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
@@ -33,6 +33,7 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-macos'">
+    <DefineConstants>$(DefineConstants);MACOS</DefineConstants>
     <ApplicationId>com.liangwengu.app</ApplicationId>
     <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
     <UseAppHost>true</UseAppHost>
@@ -46,12 +47,20 @@
     <!-- 领域 -->
     <Compile Include="Domain\PricingSchema.fs" />
     <Compile Include="Domain\Domain.fs" />
+    <Compile Include="Domain\PricingRulesExplainer.fs" />
+    <Compile Include="Domain\BalanceTypes.fs" />
+    <Compile Include="Domain\PanelPlacement.fs" />
+    <Compile Include="Domain\PanelState.fs" />
     <!-- 基础设施 -->
     <Compile Include="Infrastructure\PricingFetcher.fs" />
+    <Compile Include="Infrastructure\SettingsStore.fs" />
+    <Compile Include="Infrastructure\BalanceCacheStore.fs" />
+    <Compile Include="Infrastructure\BalanceClient.fs" />
     <!-- 平台适配 -->
     <Compile Include="Platform\Native.fs" />
     <Compile Include="Platform\SingleInstance.fs" />
     <Compile Include="Platform\Autostart.fs" />
+    <Compile Include="Platform\SecretStore.fs" />
     <Compile Include="Platform\Notify.Windows.fs" Condition="'$(TargetFramework)' == 'net10.0-windows10.0.17763.0'" />
     <Compile Include="Platform\Notify.Mac.fs"
              Condition="'$(TargetFramework)' == 'net10.0-macos'" />
@@ -59,9 +68,12 @@
     <!-- 应用服务 -->
     <Compile Include="Application\PricingRefreshState.fs" />
     <Compile Include="Application\PricingRefreshService.fs" />
+    <Compile Include="Application\BalanceService.fs" />
+    <Compile Include="Application\SwitchNotifier.fs" />
     <!-- 托盘 UI -->
-    <Compile Include="Presentation\TrayMenu.fs" />
-    <Compile Include="Presentation\TrayView.fs" />
+    <Compile Include="Presentation\TrayHost.fs" />
+    <Compile Include="Presentation\PanelView.fs" />
+    <Compile Include="Presentation\PanelWindow.fs" />
     <Compile Include="Presentation\TrayApplication.fs" />
     <!-- UI 入口 -->
     <Compile Include="App.fs" />

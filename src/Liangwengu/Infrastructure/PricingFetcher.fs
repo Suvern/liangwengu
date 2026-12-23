@@ -4,7 +4,6 @@ open System
 open System.IO
 open System.Net.Http
 open System.Reflection
-open System.Threading.Tasks
 
 module PricingFetcher =
 
@@ -17,7 +16,7 @@ module PricingFetcher =
         let appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
         Path.Combine(appData, "liangwengu", "pricing.json")
 
-    /// 单例 HttpClient（避免 socket 耗尽）
+    /// 单例 HttpClient（避免 socket 耗尽，不带任何认证头）
     let private http = lazy new HttpClient(Timeout = TimeSpan.FromSeconds 10.0)
 
     /// 内嵌资源名（fsproj 中 LogicalName 固定）
@@ -25,7 +24,6 @@ module PricingFetcher =
 
     // ---- bundled ----
 
-    /// 从编译期内嵌的 EmbeddedResource 加载兜底 snapshot（同步，必有）
     let loadBundled () : PricingSnapshot =
         let asm = Assembly.GetExecutingAssembly()
         use stream = asm.GetManifestResourceStream(resourceName)
@@ -42,19 +40,24 @@ module PricingFetcher =
 
     // ---- APPDATA 本地缓存 ----
 
-    /// 从 APPDATA 读本地缓存。若文件不存在或解析失败返回 None。
-    let loadLocalCache () : PricingSnapshot option =
+    let loadLocalCacheWithTime () : (PricingSnapshot * DateTimeOffset) option =
         try
             if File.Exists(localCachePath) then
                 let json = File.ReadAllText(localCachePath)
-                PricingSchema.tryParse json
+
+                let lastWrite =
+                    DateTimeOffset(File.GetLastWriteTimeUtc(localCachePath), TimeSpan.Zero)
+
+                PricingSchema.tryParse json |> Option.map (fun s -> s, lastWrite)
             else
                 None
         with ex ->
             Console.Error.WriteLine($"[{DateTimeOffset.Now:O}] Loading local pricing cache failed: {ex}")
             None
 
-    /// 将 snapshot 写入 APPDATA。失败静默（降级为不缓存）。
+    let loadLocalCache () : PricingSnapshot option =
+        loadLocalCacheWithTime () |> Option.map fst
+
     let saveLocalCache (snap: PricingSnapshot) : unit =
         try
             let dir = Path.GetDirectoryName(localCachePath)
@@ -62,13 +65,14 @@ module PricingFetcher =
             if not (Directory.Exists(dir)) then
                 Directory.CreateDirectory(dir) |> ignore
 
-            File.WriteAllText(localCachePath, PricingSchema.serialize snap)
+            let tempPath = $"{localCachePath}.tmp"
+            File.WriteAllText(tempPath, PricingSchema.serialize snap)
+            File.Move(tempPath, localCachePath, overwrite = true)
         with ex ->
             Console.Error.WriteLine($"[{DateTimeOffset.Now:O}] Saving local pricing cache failed: {ex}")
 
     // ---- 远程拉取 ----
 
-    /// 异步拉取远程 pricing.json。失败 / 版本不支持 / 解析失败均返回 None。
     let tryFetchRemote () : PricingSnapshot option Async =
         async {
             try
@@ -90,11 +94,13 @@ module PricingFetcher =
 
     // ---- 启动加载（bundled → APPDATA → 异步远程）----
 
-    /// 同步加载最佳可用 snapshot：先 bundled，若 APPDATA 缓存存在则覆盖。
-    /// 返回 (snapshot, 是否用了本地缓存)。
-    let loadInitial () : PricingSnapshot =
+    let loadInitialWithMeta () : PricingSnapshot * PricingSource * DateTimeOffset option =
         let bundled = loadBundled ()
 
-        match loadLocalCache () with
-        | Some cached -> cached
-        | None -> bundled
+        match loadLocalCacheWithTime () with
+        | Some(cached, savedAt) -> cached, LocalCache, Some savedAt
+        | None -> bundled, Bundled, None
+
+    let loadInitial () : PricingSnapshot =
+        let snap, _, _ = loadInitialWithMeta ()
+        snap

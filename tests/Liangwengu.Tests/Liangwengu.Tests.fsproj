@@ -26,6 +26,13 @@
   <ItemGroup>
     <Compile Include="PricingSchemaTests.fs" />
     <Compile Include="DomainTests.fs" />
+    <Compile Include="PanelStateTests.fs" />
+    <Compile Include="PricingRulesExplainerTests.fs" />
+    <Compile Include="BalanceTypesTests.fs" />
+    <Compile Include="PanelPlacementTests.fs" />
+    <Compile Include="BalanceClientTests.fs" />
+    <Compile Include="SettingsAndCacheTests.fs" />
+    <Compile Include="SwitchNotifierTests.fs" />
     <Compile Include="PricingRefreshStateTests.fs" />
     <Compile Include="NotificationTests.fs" />
   </ItemGroup>
