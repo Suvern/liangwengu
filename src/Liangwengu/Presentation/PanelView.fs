@@ -414,19 +414,54 @@ module PanelView =
             :> IView
 
         let ticks =
-            [ "00:00"; "09:00"; "12:00"; "14:00"; "18:00"; "24:00" ]
-            |> List.mapi (fun idx text ->
+            let labelWidth = 28.0
+
+            let dynamicHours =
+                timeline.PeakRanges
+                |> List.collect (fun (s, e) -> [ s; e ])
+                |> List.distinct
+                |> List.sort
+
+            let tickPoints =
+                if dynamicHours.IsEmpty then
+                    [ (0.0, "00:00")
+                      (0.25, "06:00")
+                      (0.5, "12:00")
+                      (0.75, "18:00")
+                      (1.0, "24:00") ]
+                else
+                    let formatRatio (r: float) =
+                        let totalMin = int (Math.Round(r * 1440.0))
+                        let h, m = totalMin / 60, totalMin % 60
+                        if m = 0 then $"%02d{h}:00" else $"%02d{h}:%02d{m}"
+
+                    [ (0.0, "00:00") ]
+                    @ (dynamicHours |> List.map (fun r -> r, formatRatio r))
+                    @ [ (1.0, "24:00") ]
+                    |> List.distinctBy fst
+
+            tickPoints
+            |> List.mapi (fun idx (ratio, text) ->
+                let isFirst = idx = 0
+                let isLast = idx = tickPoints.Length - 1
+
+                let left, align =
+                    if isFirst then
+                        0.0, TextAlignment.Left
+                    elif isLast then
+                        barWidth - labelWidth, TextAlignment.Right
+                    else
+                        let rawLeft = ratio * barWidth - labelWidth / 2.0
+                        max 0.0 (min (barWidth - labelWidth) rawLeft), TextAlignment.Center
+
                 TextBlock.create
-                    [ Grid.column idx
+                    [ Canvas.left left
+                      Canvas.top 0.0
+                      TextBlock.width labelWidth
                       TextBlock.text text
-                      TextBlock.fontSize 9.5
-                      TextBlock.foreground p.Text3
-                      TextBlock.horizontalAlignment (
-                          match idx with
-                          | 0 -> HorizontalAlignment.Left
-                          | 5 -> HorizontalAlignment.Right
-                          | _ -> HorizontalAlignment.Center
-                      ) ]
+                      TextBlock.textAlignment align
+                      TextBlock.fontSize 8.5
+                      TextBlock.foreground p.Text3 ]
                 :> IView)
 
         StackPanel.create
@@ -438,7 +473,11 @@ module PanelView =
                           Canvas.height 11.0
                           Canvas.horizontalAlignment HorizontalAlignment.Left
                           Canvas.children (baseBar :: peakRects @ [ nowMarker ]) ]
-                    Grid.create [ Grid.columnDefinitions "*,*,*,*,*,*"; Grid.children ticks ] ] ]
+                    Canvas.create
+                        [ Canvas.width barWidth
+                          Canvas.height 13.0
+                          Canvas.horizontalAlignment HorizontalAlignment.Left
+                          Canvas.children ticks ] ] ]
 
     let private renderHero (p: PanelPalette) (cardRadius: float) (state: PanelState) : IView =
         let avatarSource =
@@ -966,6 +1005,8 @@ module PanelView =
                                 Button.minHeight 0.0
                                 Button.fontSize 11.0
                                 Button.height 29.0
+                                Button.horizontalContentAlignment HorizontalAlignment.Center
+                                Button.verticalContentAlignment VerticalAlignment.Center
                                 Button.padding (Thickness(8.0, 0.0))
                                 Button.background p.SubtleBg
                                 Button.foreground p.Text2
@@ -999,6 +1040,8 @@ module PanelView =
                                               Button.fontSize 11.5
                                               Button.fontWeight FontWeight.SemiBold
                                               Button.height 29.0
+                                              Button.horizontalContentAlignment HorizontalAlignment.Center
+                                              Button.verticalContentAlignment VerticalAlignment.Center
                                               Button.padding (Thickness(11.0, 0.0))
                                               Button.margin (
                                                   Thickness(6.0, 0.0, (if cancelBtn.IsEmpty then 0.0 else 5.0), 0.0)
