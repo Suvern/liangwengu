@@ -6,6 +6,8 @@
 
 **效果展示**
 
+![](docs/assets/menu-showcase.png)
+
 | 平台    | 高峰时段                                  | 空闲时段                                    | 右键菜单                                          |
 |---------|-------------------------------------------|---------------------------------------------|---------------------------------------------------|
 | Windows | ![](docs/assets/windows_preview_peak.png) | ![](docs/assets/windows_preview_valley.png) | ![](docs/assets/windows_preview_context_menu.png) |
@@ -28,10 +30,12 @@
 ## Feature
 * 系统托盘根据峰/谷状态自动切换图标"梁文峰"/"梁文谷"（一念神魔）
 * 鼠标 hover 托盘图标展示当前峰谷状态 + 价格
-* 右键托盘图标查看详细状态、设置开机启动
+* 点击托盘 / 菜单栏图标展开跨平台新 Panel（跟随系统深浅色），集中展示状态、定价规则、开机启动与通知开关
+* 当前时段进度条与 24 小时峰谷时间轴，直观展示距离下次切换的进度与当天高峰区间
+* 支持直连 DeepSeek 官方接口查询账户余额，API Key 本地安全存储（macOS Keychain / Windows DPAPI），按需读取并支持缓存刷新
 * 定价数据动态拉取：LLM 解析官网 → GitHub 托管 JSON → 程序每 30 min 自动更新，离线用 bundled 兜底
 * 峰谷时段按北京时间计算，工作日法定节假日全天按空闲价格；假日日历随定价快照分发
-* Windows Toast 和 macOS 原生通知
+* Windows Toast 和 macOS 原生通知（支持峰谷切换提醒）
 
 ## Usage
 
@@ -54,7 +58,7 @@ macOS 打开 DMG 后，将 `Liangwengu.app` 拖入“应用程序”文件夹再
 - [x] 开机启动
 - [x] 从官网定价动态拉取数据而非写死
 - [x] macOS 托盘支持
-- [ ] 峰谷跳变系统通知提醒
+- [x] 峰谷跳变系统通知提醒
 - [ ] 支持更多平台峰谷定价
 
 ## Develop
@@ -143,7 +147,7 @@ just format-check
 **macOS：**
 > 产物位于: artifacts/macos-arm64/liangwengu-<version>-macos-arm64.dmg（Intel 则 macos-x64）
 ```bash
-just publish-macos [arch] [version]    # 默认按当前 CPU 推导，version 默认 0.3.0
+just publish-macos [arch] [version]    # 默认按当前 CPU 推导，version 默认 0.4.0
 ```
 
 **Windows：**

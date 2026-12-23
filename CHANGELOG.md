@@ -2,6 +2,20 @@
 
 本文件记录 liangwengu 的变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## v0.4.0 - Unreleased
+
+### Added
+- Windows / macOS 双端托盘 Panel（Avalonia.FuncUI），360 DIP 宽，跟随系统深浅色，点击托盘/菜单栏展开，失焦 / Esc 自动收起
+- Hero 状态卡新增当前时段进度条与 24h 峰谷时间轴（支持跨午夜 / 周末 / 节假日边界）
+- 根据 `pricing.json` schema 动态生成一行规则摘要与可展开的定价规则详情（时区、窗口、工作日规则、节假日排除天数、日历覆盖、schema 版本）
+- 账户余额查询卡片：直连 `GET https://api.deepseek.com/user/balance`，支持 API Key 安全存储（Windows DPAPI / macOS Keychain）、掩码展示、多币种、本地指纹校验余额缓存与 5 分钟 TTL 自动刷新
+- 峰谷切换通知去重器（`SwitchNotifier`）与本地设置持久化（`settings.json`）
+
+### Changed
+- macOS 首次点击「查询余额」时才读取钥匙串，启动应用和查看价格无需授权。查询成功后仍按 5 分钟缓存策略刷新。
+- 移除 `Period.Unknown` 与「未知时段」展示；超出假日日历覆盖范围时回退为工作日 + 高峰窗口判定，仅在底栏提示日历待更新
+- 清理旧 `TrayMenu.fs` / `TrayView.fs` 原生菜单接线，默认版本升级为 0.4.0
+
 ## v0.3.0 - 2026-09-27
 
 ### Added

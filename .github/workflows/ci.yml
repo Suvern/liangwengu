@@ -33,7 +33,8 @@ jobs:
 
       - name: Install macOS workload
         if: startsWith(matrix.framework, 'net10.0-macos')
-        run: dotnet workload install macos
+        # Pin to the latest workload compatible with Xcode 26.x on macos-26 runners.
+        run: dotnet workload install macos --version 10.0.400.1
 
       - uses: extractions/setup-crate@v2
         with:

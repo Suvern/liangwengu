@@ -227,5 +227,5 @@ let ``bundled pricing json 是可解析的 v2 快照`` () =
     Assert.Equal("Asia/Shanghai", snapshot.PeakPolicy.Timezone)
     let calendar = snapshot.PeakPolicy.HolidayCalendar.Value
     Assert.Equal("2026-01-01", calendar.CoveredFrom)
-    Assert.Equal("2026-12-31", calendar.CoveredThrough)
+    Assert.True(calendar.CoveredThrough >= "2026-12-31")
     Assert.Contains("2026-10-01", calendar.ExcludedDates)

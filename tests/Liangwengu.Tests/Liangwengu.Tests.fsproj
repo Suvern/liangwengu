@@ -12,9 +12,9 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-macos'">
+    <OutputType>Exe</OutputType>
     <DefineConstants>$(DefineConstants);MACOS</DefineConstants>
     <ApplicationId>com.liangwengu.tests</ApplicationId>
-    <TargetPlatformVersion>26.5</TargetPlatformVersion>
     <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
     <UseAppHost>true</UseAppHost>
     <!-- Xcode 26.6 is binary-compatible with the workload's 26.0 SDK. -->
@@ -26,6 +26,14 @@
   <ItemGroup>
     <Compile Include="PricingSchemaTests.fs" />
     <Compile Include="DomainTests.fs" />
+    <Compile Include="PanelStateTests.fs" />
+    <Compile Include="PricingRulesExplainerTests.fs" />
+    <Compile Include="BalanceTypesTests.fs" />
+    <Compile Include="BalanceServiceTests.fs" />
+    <Compile Include="PanelPlacementTests.fs" />
+    <Compile Include="BalanceClientTests.fs" />
+    <Compile Include="SettingsAndCacheTests.fs" />
+    <Compile Include="SwitchNotifierTests.fs" />
     <Compile Include="PricingRefreshStateTests.fs" />
     <Compile Include="NotificationTests.fs" />
   </ItemGroup>

@@ -173,11 +173,18 @@ let ``periodOf v2 按北京时间日期排除节假日`` () =
     Assert.Equal(OffPeak, Domain.periodOf policyChina (utcOn 9 30 17 0)) // 北京时间 10 月 1 日 01:00 UTC
 
 [<Fact>]
-let ``periodOf v2 覆盖范围外返回未知`` () =
-    let afterCoverage =
-        DateTimeOffset(DateTime(2026, 12, 31, 16, 0, 0, DateTimeKind.Utc)) // 北京时间 2027-01-01
+let ``periodOf v2 覆盖范围外回退为工作日窗口规则`` () =
+    // 2026-12-31 16:00 UTC = 北京时间 2027-01-01 00:00（周五，非高峰窗口）
+    let afterCoverageOffPeak =
+        DateTimeOffset(DateTime(2026, 12, 31, 16, 0, 0, DateTimeKind.Utc))
 
-    Assert.Equal(Unknown, Domain.periodOf policyChina afterCoverage)
+    // 2027-01-01 01:00 UTC = 北京时间 2027-01-01 09:00（周五，高峰窗口）
+    let afterCoveragePeak =
+        DateTimeOffset(DateTime(2027, 1, 1, 1, 0, 0, DateTimeKind.Utc))
+
+    Assert.False(Domain.isCalendarCovered policyChina afterCoverageOffPeak)
+    Assert.Equal(OffPeak, Domain.periodOf policyChina afterCoverageOffPeak)
+    Assert.Equal(Peak, Domain.periodOf policyChina afterCoveragePeak)
 
 [<Fact>]
 let ``nextSwitch v2 跳过连续节假日`` () =
@@ -186,11 +193,13 @@ let ``nextSwitch v2 跳过连续节假日`` () =
     Assert.Equal(DateTimeOffset(DateTime(2026, 10, 8, 1, 0, 0, DateTimeKind.Utc)), t)
 
 [<Fact>]
-let ``nextSwitch v2 不越过日历覆盖范围猜测`` () =
+let ``nextSwitch v2 超出日历覆盖范围后仍按工作日规则推算`` () =
     let lastCoveredDay =
-        DateTimeOffset(DateTime(2026, 12, 31, 10, 0, 0, DateTimeKind.Utc))
+        DateTimeOffset(DateTime(2026, 12, 31, 10, 0, 0, DateTimeKind.Utc)) // 北京时间 2026-12-31 18:00
 
-    Assert.True(Domain.nextSwitch policyChina lastCoveredDay |> Option.isNone)
+    let p, t = nextSwitchOrFail policyChina lastCoveredDay
+    Assert.Equal(Peak, p)
+    Assert.Equal(DateTimeOffset(DateTime(2027, 1, 1, 1, 0, 0, DateTimeKind.Utc)), t)
 
 // ------ formatCountdown ------
 
@@ -213,10 +222,9 @@ let ``statusLine 谷含表情与距峰`` () =
     Assert.Equal("😊 谷 · 距峰还有 45m", Domain.statusLine OffPeak (TimeSpan(0, 45, 0)))
 
 [<Fact>]
-let ``未知时段不展示价格`` () =
-    Assert.Equal("⚠️ 峰谷未知 · 假日日历待更新", Domain.statusLine Unknown (TimeSpan.Zero))
-    Assert.Equal("Flash 输入 价格未知", Domain.inputLine Unknown testModels.Head)
-    Assert.Equal("假日日历已超出覆盖范围，当前峰谷状态和价格未知", Domain.tooltipWithoutSwitch Unknown testModels)
+let ``isCalendarCovered 覆盖范围内返回 true`` () =
+    Assert.True(Domain.isCalendarCovered policyChina (utcOn 10 1 1 0))
+    Assert.True(Domain.isCalendarCovered policy (utcOn 10 1 1 0))
 
 [<Fact>]
 let ``inputLine 峰时输入价格`` () =

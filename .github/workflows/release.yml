@@ -31,7 +31,8 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install macOS workload
         if: startsWith(matrix.os, 'macos-')
-        run: dotnet workload install macos
+        # Pin to the latest workload compatible with Xcode 26.x on macos-26 runners.
+        run: dotnet workload install macos --version 10.0.400.1
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
@@ -131,7 +132,8 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Install macOS workload
-        run: dotnet workload install macos
+        # Pin to the latest workload compatible with Xcode 26.x on macos-26 runners.
+        run: dotnet workload install macos --version 10.0.400.1
 
       - uses: actions/cache@v6
         with:
