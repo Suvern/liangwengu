@@ -22,7 +22,7 @@ type PanelWindow(platformStyle: PanelPlatformStyle, actions: PanelActions) as th
     let mutable lastAnchorRect: PixelRectI option = None
     let mutable lastClickPoint: PixelPointI option = None
     let mutable lastDeactivatedAt = DateTimeOffset.MinValue
-    let mutable allowClose = false
+    let mutable isShuttingDown = false
     let mutable lastView: IView option = None
     let mutable isRepositioning = false
 
@@ -165,9 +165,14 @@ type PanelWindow(platformStyle: PanelPlatformStyle, actions: PanelActions) as th
                 this.Hide())
 
         this.Closing.Add(fun e ->
-            if not allowClose then
+            // Dock「退出」也会触发面板的 Closing，不能把应用退出当作收起面板。
+            match e.CloseReason with
+            | WindowCloseReason.ApplicationShutdown
+            | WindowCloseReason.OSShutdown -> isShuttingDown <- true
+            | _ when not isShuttingDown ->
                 e.Cancel <- true
-                this.Hide())
+                this.Hide()
+            | _ -> ())
 
         this.SizeChanged.Add(fun _ ->
             if this.IsVisible then
@@ -213,5 +218,7 @@ type PanelWindow(platformStyle: PanelPlatformStyle, actions: PanelActions) as th
         computeAndApplyPosition ()
 
     member _.CloseForShutdown() =
-        allowClose <- true
-        this.Close()
+        // 未展示过的面板不在 lifetime.Windows 中，需要在退出时主动关闭。
+        if not isShuttingDown then
+            isShuttingDown <- true
+            this.Close()
