@@ -6,6 +6,8 @@
 
 **效果展示**
 
+![](docs/assets/menu-showcase.png)
+
 | 平台    | 高峰时段                                  | 空闲时段                                    | 右键菜单                                          |
 |---------|-------------------------------------------|---------------------------------------------|---------------------------------------------------|
 | Windows | ![](docs/assets/windows_preview_peak.png) | ![](docs/assets/windows_preview_valley.png) | ![](docs/assets/windows_preview_context_menu.png) |
