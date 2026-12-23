@@ -24,6 +24,7 @@ type BalanceError =
     | ServerError of statusCode: int
     | NetworkError of detail: string
     | Timeout
+    | Cancelled
     | InvalidResponse of detail: string
 
 module BalanceTypes =
@@ -80,5 +81,6 @@ module BalanceTypes =
         | RateLimited -> "请求过于频繁，请稍后重试 (429)"
         | ServerError code -> $"官方接口异常 ({code})"
         | Timeout -> "请求超时，请检查网络后重试"
+        | Cancelled -> "请求已取消"
         | NetworkError _ -> "网络不可用，请稍后重试"
         | InvalidResponse _ -> "余额返回格式异常"

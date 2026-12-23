@@ -49,7 +49,7 @@ module TrayApplication =
         let loadKeyOnOpen = not (OperatingSystem.IsMacOS())
         let mutable balanceViewState = if loadKeyOnOpen then ReadingKey else AwaitingQuery
         let mutable lastShownPeriod: Period option = None
-        let mutable lastRenderedMinute = -1
+        let mutable lastRenderedMinute: (DateTime * int * int) option = None
 
         let initialPeriod = Domain.periodOf activeSnapshot.PeakPolicy DateTimeOffset.UtcNow
         let mutable notifierState = SwitchNotifier.syncWithoutNotify initialPeriod
@@ -92,8 +92,6 @@ module TrayApplication =
                 match maybeNotice with
                 | Some(title, body) -> Notification.show title body |> ignore
                 | None -> ()
-            else
-                notifierState <- SwitchNotifier.syncWithoutNotify period
 
             panelWindowOpt |> Option.iter (fun w -> w.UpdateState(buildState now))
 
@@ -159,11 +157,16 @@ module TrayApplication =
                         updateTrayAndPanel DateTimeOffset.UtcNow false
                   OnUpdated =
                     fun (snap, fetchedAt) ->
+                        let now = DateTimeOffset.UtcNow
                         activeSnapshot <- snap
                         activeSource <- Remote
                         lastSyncAt <- Some fetchedAt
                         pricingError <- None
-                        updateTrayAndPanel DateTimeOffset.UtcNow false
+
+                        notifierState <-
+                            SwitchNotifier.syncWithoutNotify (Domain.periodOf activeSnapshot.PeakPolicy now)
+
+                        updateTrayAndPanel now false
                   OnError =
                     fun err ->
                         pricingError <- err
@@ -185,12 +188,10 @@ module TrayApplication =
 
         timer.Tick.Add(fun _ ->
             let now = DateTimeOffset.UtcNow
+            let minuteKey = (now.Date, now.Hour, now.Minute)
 
-            let minuteKey =
-                now.Year * 1000000 + now.DayOfYear * 10000 + now.Hour * 100 + now.Minute
-
-            if minuteKey <> lastRenderedMinute then
-                lastRenderedMinute <- minuteKey
+            if lastRenderedMinute <> Some minuteKey then
+                lastRenderedMinute <- Some minuteKey
                 updateTrayAndPanel now true)
 
         timer.Start()

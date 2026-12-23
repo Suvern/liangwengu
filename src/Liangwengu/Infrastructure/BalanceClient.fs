@@ -137,8 +137,8 @@ module BalanceClient =
                     | code when int code >= 500 -> return Error(ServerError(int code))
                     | code -> return Error(InvalidResponse $"HTTP {int code}")
                 with
-                | :? OperationCanceledException when not ct.IsCancellationRequested -> return Error BalanceError.Timeout
-                | :? TaskCanceledException -> return Error BalanceError.Timeout
+                | :? OperationCanceledException when ct.IsCancellationRequested -> return Error BalanceError.Cancelled
+                | :? OperationCanceledException -> return Error BalanceError.Timeout
                 | :? HttpRequestException as ex -> return Error(NetworkError ex.Message)
                 | ex -> return Error(NetworkError ex.Message)
         }

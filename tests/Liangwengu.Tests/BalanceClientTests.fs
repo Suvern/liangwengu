@@ -97,3 +97,28 @@ let ``fetchWithClient 非法 JSON 返回 InvalidResponse`` () =
         | Error(InvalidResponse _) -> ()
         | other -> failwith $"Expected InvalidResponse, got {other}"
     }
+
+[<Fact>]
+let ``fetchWithClient 外部取消返回 Cancelled`` () =
+    task {
+        use cts = new CancellationTokenSource()
+        cts.Cancel()
+
+        use handler =
+            new StubHandler(fun _ -> Task.FromCanceled<HttpResponseMessage>(cts.Token))
+
+        use client = makeClient handler
+        let! result = BalanceClient.fetchWithClient client "sk-ok" DateTimeOffset.UtcNow cts.Token
+        Assert.Equal(Error Cancelled, result)
+    }
+
+[<Fact>]
+let ``fetchWithClient 请求超时返回 Timeout`` () =
+    task {
+        use handler =
+            new StubHandler(fun _ -> Task.FromException<HttpResponseMessage>(TaskCanceledException("timeout")))
+
+        use client = makeClient handler
+        let! result = BalanceClient.fetchWithClient client "sk-ok" DateTimeOffset.UtcNow CancellationToken.None
+        Assert.Equal(Error Timeout, result)
+    }

@@ -30,9 +30,11 @@ type BalanceService
     let mutable isFetching: bool = false
     let mutable activeCts: CancellationTokenSource option = None
 
-    let setState next =
+    let setStateLocked next =
         state <- next
-        onStateChanged next
+        next
+
+    let emitState next = onStateChanged next
 
     let cancelInFlightLocked () =
         match activeCts with
@@ -65,30 +67,38 @@ type BalanceService
                             let version = requestVersion
                             isFetching <- true
                             let cts = new CancellationTokenSource()
+                            let token = cts.Token
                             activeCts <- Some cts
                             let mask = activeMask
                             let cached = lastSnapshot
-                            setState (Loading(mask, cached))
-                            Some(version, key, mask, cached, cts))
+                            let nextState = setStateLocked (Loading(mask, cached))
+                            Some(version, key, mask, cached, cts, token, nextState))
 
         match work with
         | None -> ()
-        | Some(version, key, mask, cached, cts) ->
+        | Some(version, key, mask, cached, cts, token, nextState) ->
+            emitState nextState
+
             task {
                 try
-                    let! result = fetchBalance key cts.Token
+                    let! result = fetchBalance key token
 
-                    lock gate (fun () ->
-                        if version = requestVersion then
-                            isFetching <- false
-                            activeCts <- None
+                    let stateToEmit =
+                        lock gate (fun () ->
+                            if version = requestVersion then
+                                isFetching <- false
+                                activeCts <- None
 
-                            match result with
-                            | Ok snap ->
-                                lastSnapshot <- Some snap
-                                saveCache snap
-                                setState (Loaded(mask, snap))
-                            | Error err -> setState (Failed(mask, err, cached)))
+                                match result with
+                                | Ok snap ->
+                                    lastSnapshot <- Some snap
+                                    saveCache snap
+                                    Some(setStateLocked (Loaded(mask, snap)))
+                                | Error err -> Some(setStateLocked (Failed(mask, err, cached)))
+                            else
+                                None)
+
+                    stateToEmit |> Option.iter emitState
                 finally
                     cts.Dispose()
             }
@@ -102,10 +112,10 @@ type BalanceService
                 Error "无法读取 API Key"
 
         // 授权期间可能已更换、清除密钥或退出应用。
-        let shouldRefresh =
+        let pendingState, shouldRefresh =
             lock gate (fun () ->
                 if version <> requestVersion then
-                    false
+                    None, false
                 else
                     match result with
                     | Ok(Some key) when not (String.IsNullOrWhiteSpace(key)) ->
@@ -114,14 +124,16 @@ type BalanceService
                         activeMask <- BalanceTypes.maskApiKey trimmed
                         activeFingerprint <- BalanceTypes.keyFingerprint trimmed
                         lastSnapshot <- loadCache activeFingerprint
-                        lastSnapshot |> Option.iter (fun snap -> setState (Loaded(activeMask, snap)))
-                        true
-                    | Ok _ ->
-                        setState Unconfigured
-                        false
-                    | Error _ ->
-                        setState KeyReadFailed
-                        false)
+
+                        let cachedState =
+                            lastSnapshot
+                            |> Option.map (fun snap -> setStateLocked (Loaded(activeMask, snap)))
+
+                        cachedState, true
+                    | Ok _ -> Some(setStateLocked Unconfigured), false
+                    | Error _ -> Some(setStateLocked KeyReadFailed), false)
+
+        pendingState |> Option.iter emitState
 
         if shouldRefresh then
             refreshActiveKey false
@@ -138,15 +150,17 @@ type BalanceService
                     | _ -> false
 
                 if shouldLoad && activeKey.IsNone then
-                    setState ReadingKey
-                    Some requestVersion
+                    let nextState = setStateLocked ReadingKey
+                    Some(requestVersion, nextState)
                 else
                     None)
 
         match pendingLoad with
         | None -> refreshActiveKey force
         // 等待钥匙串授权时不阻塞 UI，也不持有余额服务的锁。
-        | Some version -> Task.Run(fun () -> loadSavedKey version) |> ignore
+        | Some(version, nextState) ->
+            emitState nextState
+            Task.Run(fun () -> loadSavedKey version) |> ignore
 
     member _.SaveKey(rawKey: string) : Result<unit, string> =
         let trimmed = if isNull rawKey then "" else rawKey.Trim()
@@ -179,15 +193,17 @@ type BalanceService
         let clearResult = secretStore.Clear()
         clearCache ()
 
-        lock gate (fun () ->
-            cancelInFlightLocked ()
-            requestVersion <- requestVersion + 1L
-            activeKey <- None
-            activeMask <- ""
-            activeFingerprint <- ""
-            lastSnapshot <- None
-            setState Unconfigured)
+        let nextState =
+            lock gate (fun () ->
+                cancelInFlightLocked ()
+                requestVersion <- requestVersion + 1L
+                activeKey <- None
+                activeMask <- ""
+                activeFingerprint <- ""
+                lastSnapshot <- None
+                setStateLocked Unconfigured)
 
+        emitState nextState
         clearResult
 
     interface IDisposable with
